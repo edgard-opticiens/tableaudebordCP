@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tableau de bord — Demandes de congés</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--g:#C9A84C;--dk:#1A1A1A;--md:#666;--lt:#F9F7F2;--bd:#E0DCD0;--green:#27AE60;--orange:#E67E22;--red:#C0392B;--blue:#2980B9}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:#F2EFE8;min-height:100vh;padding:20px 14px 50px;color:var(--dk)}
+.hdr{max-width:1100px;margin:0 auto 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.hdr h1{font-family:'Playfair Display',serif;font-size:22px;color:var(--dk)}
+.hdr .sub{font-size:12px;color:var(--md);margin-top:2px}
+.refresh{background:var(--dk);color:#fff;border:none;padding:9px 18px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer}
+.refresh:hover{background:#333}
+.filters{max-width:1100px;margin:0 auto 16px;display:flex;gap:10px;flex-wrap:wrap}
+.filters select,.filters input{border:1.5px solid var(--bd);border-radius:6px;padding:7px 12px;font-size:12px;font-family:'DM Sans',sans-serif;background:#fff}
+.stats{max-width:1100px;margin:0 auto 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stat{background:#fff;border-radius:8px;padding:12px 16px;border-left:4px solid var(--g)}
+.stat .n{font-family:'Playfair Display',serif;font-size:26px;font-weight:700}
+.stat .l{font-size:10.5px;color:var(--md);text-transform:uppercase;letter-spacing:.5px}
+table{max-width:1100px;margin:0 auto;width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.07)}
+th{background:var(--dk);color:#fff;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;padding:11px 12px;text-align:left}
+td{padding:11px 12px;font-size:12.5px;border-bottom:1px solid var(--bd)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--lt)}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:10.5px;font-weight:700}
+.b-attente{background:#FFF3CD;color:#856404}
+.b-valide{background:#E8F4E8;color:var(--green)}
+.b-refuse{background:#FDEDEC;color:var(--red)}
+.retard{color:var(--red);font-weight:700}
+.empty{max-width:1100px;margin:40px auto;text-align:center;color:var(--md);font-size:13px}
+.view-tabs{max-width:1100px;margin:0 auto 16px;display:flex;gap:8px}
+.view-tab{background:#fff;border:1.5px solid var(--bd);color:var(--md);padding:8px 16px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer}
+.view-tab.active{background:var(--dk);color:#fff;border-color:var(--dk)}
+.addBtn{background:#fff;color:var(--dk);border:1.5px solid var(--dk);padding:9px 18px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer}
+.addBtn:hover{background:var(--lt)}
+.hdrBtns{display:flex;gap:8px;flex-wrap:wrap}
+.modal{display:none;position:fixed;inset:0;background:rgba(26,26,26,.55);z-index:50;align-items:flex-start;justify-content:center;padding:40px 14px;overflow-y:auto}
+.modal.show{display:flex}
+.modalBox{background:#fff;border-radius:12px;max-width:460px;width:100%;padding:26px 24px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.modalBox h2{font-family:'Playfair Display',serif;font-size:18px;margin-bottom:6px}
+.modalBox .note{font-size:11.5px;color:var(--md);margin-bottom:18px;line-height:1.5}
+.formRow{margin-bottom:12px}
+.formRow label{display:block;font-size:11px;font-weight:600;color:var(--md);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+.formRow input,.formRow select{width:100%;border:1.5px solid var(--bd);border-radius:6px;padding:8px 10px;font-size:13px;font-family:'DM Sans',sans-serif;background:#fff}
+.formRow2{display:flex;gap:10px}
+.formRow2 .formRow{flex:1}
+.modalBtns{display:flex;gap:10px;margin-top:18px;justify-content:flex-end}
+.btnCancel{background:#fff;border:1.5px solid var(--bd);color:var(--md);padding:9px 16px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer}
+.btnSave{background:var(--dk);border:none;color:#fff;padding:9px 18px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer}
+.btnSave:disabled{opacity:.5;cursor:default}
+.formErr{color:var(--red);font-size:11.5px;margin-top:8px;display:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--dk);color:#fff;padding:11px 20px;border-radius:8px;font-size:12.5px;opacity:0;pointer-events:none;transition:all .25s;z-index:60}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div>
+    <h1>Suivi des demandes de congés</h1>
+    <div class="sub" id="lastUpdate">Chargement...</div>
+  </div>
+  <div class="hdrBtns">
+    <button class="addBtn" onclick="openAddModal()">+ Ajouter une demande (papier)</button>
+    <button class="refresh" onclick="load()">↻ Actualiser</button>
+  </div>
+</div>
+
+<div class="view-tabs">
+  <button class="view-tab active" id="tabActives" onclick="switchView('actives')">📋 Demandes actives</button>
+  <button class="view-tab" id="tabHisto" onclick="switchView('histo')">🗂 Historique complet</button>
+</div>
+
+<div class="stats" id="stats"></div>
+
+<div class="filters">
+  <select id="fSoc" onchange="render()"><option value="">Toutes sociétés</option></select>
+  <select id="fStatut" onchange="render()">
+    <option value="">Tous statuts</option>
+    <option value="en_attente">En attente signature</option>
+    <option value="valide">Validé</option>
+    <option value="refuse">Refusé</option>
+  </select>
+  <input type="text" id="fSearch" placeholder="Rechercher un nom..." oninput="render()">
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Collaborateur</th><th>Société</th><th>Type</th><th>Dates</th>
+      <th>Étape</th><th>En attente de</th><th>Statut</th><th>Dernière action</th>
+    </tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+<div class="empty" id="empty" style="display:none">Aucune demande trouvée.</div>
+
+<div class="modal" id="mdlAdd">
+  <div class="modalBox">
+    <h2>Ajouter une demande papier</h2>
+    <div class="note">Pour une demande de congé déjà faite sur papier avant la mise en place de l'outil (ex. fin 2026 / début 2027). Elle sera enregistrée comme déjà validée et apparaîtra immédiatement sur le calendrier du directeur concerné.</div>
+    <div class="formRow">
+      <label>Société / Magasin</label>
+      <input type="text" id="addSoc" list="addSocList" placeholder="ex. CAENPO">
+      <datalist id="addSocList"></datalist>
+    </div>
+    <div class="formRow2">
+      <div class="formRow"><label>Nom</label><input type="text" id="addNom" placeholder="DUPONT"></div>
+      <div class="formRow"><label>Prénom</label><input type="text" id="addPrenom" placeholder="Marie"></div>
+    </div>
+    <div class="formRow">
+      <label>Type</label>
+      <select id="addType">
+        <option value="CP">CP</option>
+        <option value="ABS">Absence</option>
+        <option value="CP+ABS">CP + Absence</option>
+      </select>
+    </div>
+    <div class="formRow2">
+      <div class="formRow"><label>Date de début</label><input type="date" id="addDebut"></div>
+      <div class="formRow"><label>Date de fin</label><input type="date" id="addFin"></div>
+    </div>
+    <div class="formErr" id="addErr"></div>
+    <div class="modalBtns">
+      <button class="btnCancel" onclick="closeAddModal()">Annuler</button>
+      <button class="btnSave" id="addSaveBtn" onclick="submitManualConge()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ⚠️ Remplacer par l'URL de votre webhook n8n "get-demandes"
+var N8N_URL = 'https://edgard-opticiens.app.n8n.cloud/webhook/get-demandes';
+// Même webhook que celui utilisé par l'outil de demande de congés en ligne
+// pour enregistrer une demande arrivée au bout de son circuit (etape:'termine',
+// statut:'valide') : on le réutilise tel quel pour les demandes papier.
+var N8N_LOG = 'https://edgard-opticiens.app.n8n.cloud/webhook/log-demande';
+
+var DATA = [];
+var ARCHIVE = [];
+var VIEW = 'actives';
+
+function switchView(v){
+  VIEW=v;
+  document.getElementById('tabActives').classList.toggle('active',v==='actives');
+  document.getElementById('tabHisto').classList.toggle('active',v==='histo');
+  render();
+}
+
+function currentSet(){
+  if(VIEW==='actives')return DATA.filter(function(d){return d.etape!=='termine';});
+  // Historique : demandes terminées encore dans Suivi + tout l'archive, dédupliqué par id
+  var termineActives=DATA.filter(function(d){return d.etape==='termine';});
+  return dedupeLatest(termineActives.concat(ARCHIVE));
+}
+
+function etapeLabel(e){
+  return {collab:'Collaborateur',responsable:'Responsable',direction:'Direction',rh:'RH',termine:'Terminé'}[e]||e;
+}
+function statutBadge(s){
+  if(s==='valide')return '<span class="badge b-valide">Validé ✓</span>';
+  if(s==='refuse')return '<span class="badge b-refuse">Refusé</span>';
+  return '<span class="badge b-attente">En attente</span>';
+}
+function isLate(dateStr){
+  if(!dateStr)return false;
+  var diff=(Date.now()-new Date(dateStr).getTime())/3600000;
+  return diff>=48;
+}
+function fmtDate(d){
+  if(!d&&d!==0)return'-';
+  var dt;
+  if(typeof d==='number'||/^\d+(\.\d+)?$/.test(d)){
+    // Numéro de série Excel (jours depuis 1899-12-30)
+    dt=new Date((Number(d)-25569)*86400000);
+  }else{
+    dt=new Date(d);
+  }
+  if(isNaN(dt))return d;
+  return dt.toLocaleDateString('fr-FR')+' '+dt.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+}
+
+function render(){
+  var soc=document.getElementById('fSoc').value;
+  var statut=document.getElementById('fStatut').value;
+  var search=document.getElementById('fSearch').value.toLowerCase();
+  var source=currentSet();
+
+  var filtered=source.filter(function(d){
+    if(soc&&d.societe!==soc)return false;
+    if(statut&&d.statut!==statut)return false;
+    if(search&&!((d.nom||'')+' '+(d.prenom||'')).toLowerCase().includes(search))return false;
+    return true;
+  });
+
+  // Stats
+  var activeOnly=DATA.filter(function(d){return d.etape!=='termine';});
+  var nAttente=activeOnly.filter(function(d){return d.statut==='en_attente'}).length;
+  var nRetard=activeOnly.filter(function(d){return d.statut==='en_attente'&&isLate(d.date_derniere_action)}).length;
+  if(VIEW==='actives'){
+    document.getElementById('stats').innerHTML=
+      '<div class="stat" style="border-color:#E67E22"><div class="n">'+nAttente+'</div><div class="l">En attente signature</div></div>'+
+      '<div class="stat" style="border-color:#C0392B"><div class="n">'+nRetard+'</div><div class="l">En retard (+48h)</div></div>'+
+      '<div class="stat" style="border-color:#C9A84C"><div class="n">'+activeOnly.length+'</div><div class="l">Total demandes actives</div></div>';
+  } else {
+    document.getElementById('stats').innerHTML=
+      '<div class="stat" style="border-color:#27AE60"><div class="n">'+source.length+'</div><div class="l">Total historique</div></div>'+
+      '<div class="stat" style="border-color:#C9A84C"><div class="n">'+ARCHIVE.length+'</div><div class="l">Dont archivées</div></div>';
+  }
+
+  var tbody=document.getElementById('rows');
+  if(!filtered.length){
+    tbody.innerHTML='';
+    document.getElementById('empty').style.display='block';
+    return;
+  }
+  document.getElementById('empty').style.display='none';
+
+  filtered.sort(function(a,b){return new Date(b.date_derniere_action)-new Date(a.date_derniere_action);});
+
+  tbody.innerHTML=filtered.map(function(d){
+    var late=d.statut==='en_attente'&&isLate(d.date_derniere_action);
+    return '<tr>'+
+      '<td><strong>'+(d.prenom||'')+' '+(d.nom||'')+'</strong></td>'+
+      '<td>'+(d.societe||'-')+'</td>'+
+      '<td>'+(d.type||'-')+'</td>'+
+      '<td>'+fmtDate(d.date_debut).split(' ')[0]+(d.date_fin&&d.date_fin!==d.date_debut?' → '+fmtDate(d.date_fin).split(' ')[0]:'')+'</td>'+
+      '<td>'+etapeLabel(d.etape)+'</td>'+
+      '<td>'+(d.en_attente_nom||'-')+'</td>'+
+      '<td>'+statutBadge(d.statut)+'</td>'+
+      '<td class="'+(late?'retard':'')+'">'+fmtDate(d.date_derniere_action)+(late?' ⚠️':'')+'</td>'+
+    '</tr>';
+  }).join('');
+}
+
+function dedupeLatest(arr){
+  var byId={};
+  arr.forEach(function(d){
+    var id=d.id;
+    if(!id)return;
+    if(!byId[id]||new Date(d.date_derniere_action)>new Date(byId[id].date_derniere_action)){
+      byId[id]=d;
+    }
+  });
+  return Object.values(byId);
+}
+
+function load(){
+  document.getElementById('lastUpdate').textContent='Chargement...';
+  fetch(N8N_URL)
+    .then(function(r){return r.json();})
+    .then(function(data){
+      var raw=Array.isArray(data)?data:(data.data||[]);
+      var rawArchive=Array.isArray(data)?[]:(data.archive||[]);
+      DATA=dedupeLatest(raw);
+      ARCHIVE=dedupeLatest(rawArchive);
+      var socs=[...new Set(DATA.concat(ARCHIVE).map(function(d){return d.societe;}).filter(Boolean))].sort();
+      var sel=document.getElementById('fSoc');
+      sel.innerHTML='<option value="">Toutes sociétés</option>'+socs.map(function(s){return '<option value="'+s+'">'+s+'</option>';}).join('');
+      var dl=document.getElementById('addSocList');
+      if(dl)dl.innerHTML=socs.map(function(s){return '<option value="'+s+'">';}).join('');
+      document.getElementById('lastUpdate').textContent='Mis à jour le '+new Date().toLocaleString('fr-FR')+' ('+raw.length+' lignes, '+DATA.length+' demandes actives, '+ARCHIVE.length+' archivées)';
+      render();
+    })
+    .catch(function(e){
+      document.getElementById('lastUpdate').textContent='Erreur de chargement — vérifiez l\'URL n8n';
+      console.error(e);
+    });
+}
+
+var REFRESH_MS = 300000; // 5 minutes (au lieu de 60s) — économise le quota n8n
+var _refreshTimer=null;
+function scheduleRefresh(){
+  if(_refreshTimer)clearInterval(_refreshTimer);
+  _refreshTimer=setInterval(function(){
+    if(!document.hidden) load(); // ne rafraîchit pas un onglet en arrière-plan
+  },REFRESH_MS);
+}
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden) load(); // recharge immédiatement au retour sur l'onglet
+});
+
+/* ─── Ajout manuel d'une demande papier (antérieure à l'outil) ───
+   Réutilise le même mécanisme que la validation finale d'une demande en
+   ligne (etape:'termine', statut:'valide' envoyés à /webhook/log-demande) :
+   la ligne créée est donc immédiatement traitée comme une demande normale,
+   déjà validée — elle s'affiche sur ce tableau de bord et, parce que le
+   calendrier directeur ne filtre que sur le statut (valide/en_attente), elle
+   apparaît aussitôt sur le calendrier du magasin concerné. */
+function toast(m,ms){
+  var t=document.getElementById('toast');
+  t.textContent=m;t.classList.add('show');
+  clearTimeout(t._h);
+  t._h=setTimeout(function(){t.classList.remove('show')},ms||3500);
+}
+function openAddModal(){
+  ['addSoc','addNom','addPrenom','addDebut','addFin'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('addType').value='CP';
+  var err=document.getElementById('addErr'); err.style.display='none'; err.textContent='';
+  document.getElementById('mdlAdd').classList.add('show');
+}
+function closeAddModal(){ document.getElementById('mdlAdd').classList.remove('show'); }
+document.getElementById('mdlAdd').addEventListener('click',function(e){ if(e.target===this) closeAddModal(); });
+// Le type (CP / Absence / CP+ABS) fait partie de la clé : sans lui, une saisie manuelle
+// Absence pour un collaborateur a une date donnee ecrasait silencieusement une saisie CP
+// deja existante pour ce meme collaborateur a la meme date de debut (meme defaut que sur
+// l'outil congés-payés en ligne, corrige le 2026-10-13 — meme webhook de log partagé).
+function makeIdManuel(societe,nom,prenom,debut,type){ return societe+'_'+nom+'_'+prenom+'_'+debut+'_'+(type||''); }
+function submitManualConge(){
+  var err=document.getElementById('addErr');
+  err.style.display='none'; err.textContent='';
+
+  var societe=document.getElementById('addSoc').value.trim();
+  var nom=document.getElementById('addNom').value.trim();
+  var prenom=document.getElementById('addPrenom').value.trim();
+  var type=document.getElementById('addType').value;
+  var debut=document.getElementById('addDebut').value;
+  var fin=document.getElementById('addFin').value || debut;
+
+  if(!societe||!nom||!prenom||!debut){
+    err.textContent='Société, nom, prénom et date de début sont obligatoires.';
+    err.style.display='block';
+    return;
+  }
+  if(fin<debut){
+    err.textContent='La date de fin ne peut pas être avant la date de début.';
+    err.style.display='block';
+    return;
+  }
+
+  var id=makeIdManuel(societe,nom,prenom,debut,type);
+  var exists=DATA.concat(ARCHIVE).some(function(d){return d.id===id;});
+  if(exists && !confirm('Une demande existe déjà pour '+prenom+' '+nom+' ('+societe+') à cette date de début. Continuer écrasera cette demande existante avec les nouvelles informations. Continuer ?')){
+    return;
+  }
+
+  var btn=document.getElementById('addSaveBtn');
+  btn.disabled=true; btn.textContent='Enregistrement...';
+
+  var payload={
+    id:id, societe:societe, nom:nom, prenom:prenom, type:type,
+    date_debut:debut, date_fin:fin,
+    etape:'termine', statut:'valide',
+    en_attente_nom:'', en_attente_email:'', lien:'',
+    date_creation:new Date().toISOString()
+  };
+
+  fetch(N8N_LOG,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json().catch(function(){return {};}); })
+    .then(function(){
+      closeAddModal();
+      toast('Demande ajoutée — visible sur le calendrier du directeur ✓');
+      load();
+    })
+    .catch(function(e){
+      console.error(e);
+      err.textContent='Erreur lors de l\'enregistrement — réessayez.';
+      err.style.display='block';
+    })
+    .finally(function(){
+      btn.disabled=false; btn.textContent='Enregistrer';
+    });
+}
+
+load();
+scheduleRefresh();
+</script>
+</body>
+</html>
